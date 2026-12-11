@@ -196,16 +196,196 @@
 
                 <div class="form-group flex-grow-1">
                   <div class="body-header">
-                    <label for="email-body">Email Body (Plain Text or HTML)</label>
-                    <div class="editor-tips" style="display: flex; align-items: center; gap: 12px;">
-                      <button type="button" id="btn-insert-image" class="btn btn-sm btn-outline" style="padding: 4px 10px; font-size: 0.75rem; border-radius: 6px;">
-                        <i class="fa-solid fa-image"></i> Insert Image
-                      </button>
-                      <span><i class="fa-solid fa-code"></i> HTML formatting supported</span>
+                    <label for="email-body-editor">Email Body</label>
+                    <div class="editor-tips" style="display: flex; align-items: center; gap: 10px;">
+                      <span id="rte-mode-badge" class="rte-mode-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> Rich Text</span>
                     </div>
                   </div>
-                  <textarea id="email-body" class="form-control body-textarea"
-                    placeholder="Write your email template here...&#10;&#10;Hi {{Name}},&#10;&#10;Welcome to our launch! Your registered email is {{Email}}.&#10;&#10;Best regards,&#10;The Team"></textarea>
+
+                  <!-- Rich Text Composer Shell -->
+                  <div class="rte-container" id="rte-container">
+                    <!-- Gmail-style Floating Formatting Pill Toolbar -->
+                    <div class="rte-toolbar-wrapper" id="rte-toolbar">
+                      <div class="rte-pill-toolbar">
+                        <!-- Font Family -->
+                        <div class="rte-dropdown">
+                          <button type="button" class="rte-tool-btn rte-select-btn" id="rte-font-btn" title="Font">
+                            <span id="rte-font-label">Sans Serif</span>
+                            <i class="fa-solid fa-caret-down"></i>
+                          </button>
+                          <div class="rte-dropdown-menu" id="rte-font-menu">
+                            <button type="button" data-font="Plus Jakarta Sans, Arial, sans-serif" data-label="Sans Serif" style="font-family: Arial, sans-serif;">Sans Serif</button>
+                            <button type="button" data-font="Georgia, Times New Roman, serif" data-label="Serif" style="font-family: Georgia, serif;">Serif</button>
+                            <button type="button" data-font="Courier New, monospace" data-label="Fixed Width" style="font-family: 'Courier New', monospace;">Fixed Width</button>
+                            <button type="button" data-font="Trebuchet MS, sans-serif" data-label="Trebuchet MS" style="font-family: 'Trebuchet MS', sans-serif;">Trebuchet MS</button>
+                            <button type="button" data-font="Verdana, sans-serif" data-label="Verdana" style="font-family: Verdana, sans-serif;">Verdana</button>
+                            <button type="button" data-font="Garamond, serif" data-label="Garamond" style="font-family: Garamond, serif;">Garamond</button>
+                          </div>
+                        </div>
+
+                        <span class="rte-divider"></span>
+
+                        <!-- Font Size (TT) -->
+                        <div class="rte-dropdown">
+                          <button type="button" class="rte-tool-btn rte-select-btn" id="rte-size-btn" title="Size">
+                            <span class="rte-tt-icon">T<small>T</small></span>
+                            <i class="fa-solid fa-caret-down"></i>
+                          </button>
+                          <div class="rte-dropdown-menu" id="rte-size-menu">
+                            <button type="button" data-size="2" style="font-size: 0.78rem;">Small</button>
+                            <button type="button" data-size="3" style="font-size: 0.92rem;">Normal</button>
+                            <button type="button" data-size="5" style="font-size: 1.15rem;">Large</button>
+                            <button type="button" data-size="6" style="font-size: 1.4rem;">Huge</button>
+                          </div>
+                        </div>
+
+                        <span class="rte-divider"></span>
+
+                        <!-- Bold, Italic, Underline -->
+                        <button type="button" class="rte-tool-btn" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fa-solid fa-bold"></i></button>
+                        <button type="button" class="rte-tool-btn" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fa-solid fa-italic"></i></button>
+                        <button type="button" class="rte-tool-btn" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fa-solid fa-underline"></i></button>
+
+                        <!-- Text & Background Color -->
+                        <div class="rte-dropdown">
+                          <button type="button" class="rte-tool-btn rte-color-btn" id="rte-color-btn" title="Text color">
+                            <span class="rte-color-a">A</span>
+                            <span class="rte-color-bar" id="rte-color-indicator"></span>
+                            <i class="fa-solid fa-caret-down"></i>
+                          </button>
+                          <div class="rte-dropdown-menu rte-color-popover" id="rte-color-menu">
+                            <div class="rte-color-columns">
+                              <div class="rte-color-col">
+                                <div class="rte-color-title">Background color</div>
+                                <div class="rte-swatches" data-color-type="hiliteColor">
+                                  <button type="button" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+                                  <button type="button" data-color="#fef08a" style="background:#fef08a" title="Yellow"></button>
+                                  <button type="button" data-color="#bbf7d0" style="background:#bbf7d0" title="Green"></button>
+                                  <button type="button" data-color="#bae6fd" style="background:#bae6fd" title="Sky"></button>
+                                  <button type="button" data-color="#ddd6fe" style="background:#ddd6fe" title="Lavender"></button>
+                                  <button type="button" data-color="#fecdd3" style="background:#fecdd3" title="Rose"></button>
+                                  <button type="button" data-color="#fed7aa" style="background:#fed7aa" title="Peach"></button>
+                                  <button type="button" data-color="transparent" class="rte-swatch-none" title="None">✕</button>
+                                </div>
+                              </div>
+                              <div class="rte-color-col">
+                                <div class="rte-color-title">Text color</div>
+                                <div class="rte-swatches" data-color-type="foreColor">
+                                  <button type="button" data-color="#0f172a" style="background:#0f172a" title="Dark"></button>
+                                  <button type="button" data-color="#f8fafc" style="background:#f8fafc" title="Light"></button>
+                                  <button type="button" data-color="#6366f1" style="background:#6366f1" title="Indigo"></button>
+                                  <button type="button" data-color="#2563eb" style="background:#2563eb" title="Blue"></button>
+                                  <button type="button" data-color="#059669" style="background:#059669" title="Emerald"></button>
+                                  <button type="button" data-color="#d97706" style="background:#d97706" title="Amber"></button>
+                                  <button type="button" data-color="#dc2626" style="background:#dc2626" title="Red"></button>
+                                  <button type="button" data-color="#9333ea" style="background:#9333ea" title="Purple"></button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <span class="rte-divider"></span>
+
+                        <!-- Alignment Dropdown -->
+                        <div class="rte-dropdown">
+                          <button type="button" class="rte-tool-btn rte-select-btn" id="rte-align-btn" title="Align">
+                            <i class="fa-solid fa-align-left"></i>
+                            <i class="fa-solid fa-caret-down"></i>
+                          </button>
+                          <div class="rte-dropdown-menu rte-align-menu" id="rte-align-menu">
+                            <button type="button" data-cmd="justifyLeft" title="Align Left"><i class="fa-solid fa-align-left"></i> Left</button>
+                            <button type="button" data-cmd="justifyCenter" title="Align Center"><i class="fa-solid fa-align-center"></i> Center</button>
+                            <button type="button" data-cmd="justifyRight" title="Align Right"><i class="fa-solid fa-align-right"></i> Right</button>
+                            <button type="button" data-cmd="justifyFull" title="Justify"><i class="fa-solid fa-align-justify"></i> Justify</button>
+                          </div>
+                        </div>
+
+                        <!-- Lists & Indents -->
+                        <button type="button" class="rte-tool-btn" data-cmd="insertOrderedList" title="Numbered list"><i class="fa-solid fa-list-ol"></i></button>
+                        <button type="button" class="rte-tool-btn" data-cmd="insertUnorderedList" title="Bulleted list"><i class="fa-solid fa-list-ul"></i></button>
+                        <button type="button" class="rte-tool-btn" data-cmd="outdent" title="Indent less"><i class="fa-solid fa-outdent"></i></button>
+                        <button type="button" class="rte-tool-btn" data-cmd="indent" title="Indent more"><i class="fa-solid fa-indent"></i></button>
+
+                        <span class="rte-divider"></span>
+
+                        <!-- Quote, Strikethrough, Remove Formatting -->
+                        <button type="button" class="rte-tool-btn" id="rte-quote-btn" title="Quote"><i class="fa-solid fa-quote-right"></i></button>
+                        <button type="button" class="rte-tool-btn" data-cmd="strikeThrough" title="Strikethrough"><i class="fa-solid fa-strikethrough"></i></button>
+                        <button type="button" class="rte-tool-btn" data-cmd="removeFormat" title="Remove formatting"><i class="fa-solid fa-text-slash"></i></button>
+                      </div>
+                    </div>
+
+                    <!-- Visual Rich Text Editor -->
+                    <div id="email-body-editor" class="rte-editor" contenteditable="true"
+                      data-placeholder="Write your personalized email here... Use the toolbar for fonts, colors, lists, links, and images, or click {{Tags}} on the left."></div>
+
+                    <!-- Raw HTML Source Editor (toggled via </> button) -->
+                    <textarea id="email-body" class="form-control body-textarea hidden"
+                      placeholder="Write raw HTML email template here..."></textarea>
+
+                    <!-- Link Insert Popover -->
+                    <div id="rte-link-popover" class="rte-popover hidden">
+                      <div class="rte-popover-header">
+                        <span><i class="fa-solid fa-link"></i> Insert Link</span>
+                        <button type="button" id="btn-close-link-popover" class="rte-popover-close">&times;</button>
+                      </div>
+                      <input type="text" id="rte-link-text" class="form-control form-control-sm" placeholder="Display text (e.g. Register Now)">
+                      <input type="url" id="rte-link-url" class="form-control form-control-sm" placeholder="https://example.com">
+                      <button type="button" id="btn-apply-link" class="btn btn-sm btn-primary btn-full-width">Apply Link</button>
+                    </div>
+
+                    <!-- Emoji Picker Popover -->
+                    <div id="rte-emoji-popover" class="rte-popover rte-emoji-popover hidden">
+                      <div class="rte-emoji-grid">
+                        <button type="button" class="emoji-item">😊</button>
+                        <button type="button" class="emoji-item">🎉</button>
+                        <button type="button" class="emoji-item">🚀</button>
+                        <button type="button" class="emoji-item">👋</button>
+                        <button type="button" class="emoji-item">✨</button>
+                        <button type="button" class="emoji-item">🔥</button>
+                        <button type="button" class="emoji-item">✅</button>
+                        <button type="button" class="emoji-item">📩</button>
+                        <button type="button" class="emoji-item">📅</button>
+                        <button type="button" class="emoji-item">⏰</button>
+                        <button type="button" class="emoji-item">💡</button>
+                        <button type="button" class="emoji-item">🙏</button>
+                        <button type="button" class="emoji-item">💼</button>
+                        <button type="button" class="emoji-item">🏆</button>
+                        <button type="button" class="emoji-item">❤️</button>
+                        <button type="button" class="emoji-item">👏</button>
+                      </div>
+                    </div>
+
+                    <!-- Gmail-style Bottom Action Bar -->
+                    <div class="rte-bottom-bar">
+                      <div class="rte-bottom-left">
+                        <button type="button" id="btn-quick-preview" class="btn btn-primary btn-rte-send">
+                          <i class="fa-solid fa-paper-plane"></i> Preview &amp; Send
+                        </button>
+                        <button type="button" id="btn-toggle-formatting" class="rte-action-icon active" title="Formatting options (Aa)">
+                          <span class="rte-aa-badge">Aa</span>
+                        </button>
+                        <button type="button" id="btn-rte-attach" class="rte-action-icon" title="Attach files">
+                          <i class="fa-solid fa-paperclip"></i>
+                        </button>
+                        <button type="button" id="btn-rte-link" class="rte-action-icon" title="Insert link">
+                          <i class="fa-solid fa-link"></i>
+                        </button>
+                        <button type="button" id="btn-rte-emoji" class="rte-action-icon" title="Insert emoji">
+                          <i class="fa-regular fa-face-smile"></i>
+                        </button>
+                        <button type="button" id="btn-insert-image" class="rte-action-icon" title="Insert image">
+                          <i class="fa-regular fa-image"></i>
+                        </button>
+                      </div>
+                      <div class="rte-bottom-right">
+                        <button type="button" id="btn-toggle-html-source" class="rte-action-icon rte-html-btn" title="Toggle HTML Source">
+                          <i class="fa-solid fa-code"></i> <span>HTML</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -405,7 +585,7 @@
             </div>
             <div class="auth-brand-tag">
               <span class="pulse-status-dot"></span>
-              <span>Cloud Merge v2.4</span>
+              <span>Cloud Merge v3.0 · Hardened</span>
             </div>
           </div>
           <h2 class="auth-title">IEEE Merge<span>Mail</span></h2>
@@ -462,6 +642,7 @@
                 <span class="custom-check-indicator"></span>
                 <span class="checkbox-text">Remember this device</span>
               </label>
+              <a href="#" id="link-goto-forgot" class="auth-forgot-link">Forgot password?</a>
             </div>
 
             <div id="login-error" class="auth-error-banner hidden">
@@ -517,6 +698,23 @@
               <div id="signup-caps-warning" class="caps-warning-pill hidden">
                 <i class="fa-solid fa-triangle-exclamation"></i>
                 <span>Caps Lock is ON</span>
+              </div>
+
+              <!-- Live Password Strength Meter -->
+              <div class="password-strength-box">
+                <div class="strength-header">
+                  <span id="signup-strength-label" class="strength-label">Enter password</span>
+                  <span id="signup-strength-req" class="strength-req">8+ chars, A-z, 0-9, symbol</span>
+                </div>
+                <div class="strength-track">
+                  <div id="signup-strength-bar" class="strength-fill strength-empty"></div>
+                </div>
+                <div class="strength-chips">
+                  <span id="req-length" class="req-chip"><i class="fa-regular fa-circle"></i> 8+ chars</span>
+                  <span id="req-letter" class="req-chip"><i class="fa-regular fa-circle"></i> A-z mixed</span>
+                  <span id="req-number" class="req-chip"><i class="fa-regular fa-circle"></i> Number</span>
+                  <span id="req-special" class="req-chip"><i class="fa-regular fa-circle"></i> Symbol</span>
+                </div>
               </div>
             </div>
 
@@ -576,6 +774,101 @@
           <div class="auth-footer-prompt text-center">
             <a href="#" id="link-back-to-signup" class="auth-back-link">
               <i class="fa-solid fa-arrow-left"></i> Back to Registration
+            </a>
+          </div>
+        </div>
+
+        <!-- 1D. FORGOT PASSWORD VIEW -->
+        <div id="forgot-view" class="auth-view-content hidden">
+          <div class="auth-verify-header">
+            <div class="verify-icon-badge">
+              <i class="fa-solid fa-key"></i>
+            </div>
+            <h3 class="verify-title">Reset Your Password</h3>
+            <p class="verify-desc">Enter your username or registered email. We'll send a 6-digit security code.</p>
+          </div>
+
+          <form id="forgot-form" class="auth-form" novalidate>
+            <div class="auth-field-group">
+              <label for="forgot-identifier" class="auth-label">Username or Email</label>
+              <div class="auth-input-wrapper">
+                <i class="fa-solid fa-envelope input-lead-icon"></i>
+                <input type="text" id="forgot-identifier" placeholder="Enter username or email" class="auth-input" required autocomplete="username">
+                <span class="input-focus-border"></span>
+              </div>
+            </div>
+
+            <div id="forgot-error" class="auth-error-banner hidden">
+              <i class="fa-solid fa-circle-exclamation error-icon"></i>
+              <span id="forgot-error-text">Unable to process request.</span>
+            </div>
+
+            <button type="submit" id="btn-forgot-submit" class="btn btn-primary btn-auth-action">
+              <span class="btn-action-text"><i class="fa-solid fa-paper-plane"></i> Send Reset Code</span>
+            </button>
+          </form>
+
+          <div class="auth-footer-prompt text-center">
+            <a href="#" id="link-forgot-back-login" class="auth-back-link">
+              <i class="fa-solid fa-arrow-left"></i> Back to Sign In
+            </a>
+          </div>
+        </div>
+
+        <!-- 1E. RESET PASSWORD VERIFY VIEW -->
+        <div id="reset-view" class="auth-view-content hidden">
+          <div class="auth-verify-header">
+            <div class="verify-icon-badge">
+              <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <h3 class="verify-title">Create New Password</h3>
+            <p class="verify-desc">Enter the 6-digit code sent for <strong id="reset-identifier-display" class="verify-email-highlight"></strong>.</p>
+          </div>
+
+          <form id="reset-form" class="auth-form" novalidate>
+            <div class="auth-field-group">
+              <label for="reset-code" class="auth-label">6-Digit Reset Code</label>
+              <div class="auth-input-wrapper">
+                <i class="fa-solid fa-hashtag input-lead-icon"></i>
+                <input type="text" id="reset-code" placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric" class="auth-input" required autocomplete="one-time-code">
+                <span class="input-focus-border"></span>
+              </div>
+            </div>
+
+            <div class="auth-field-group">
+              <label for="reset-new-password" class="auth-label">New Password</label>
+              <div class="auth-input-wrapper">
+                <i class="fa-solid fa-lock input-lead-icon"></i>
+                <input type="password" id="reset-new-password" placeholder="Min 8 chars, A-z, 0-9, symbol" class="auth-input" required autocomplete="new-password">
+                <button type="button" class="btn-toggle-password" data-target="reset-new-password" title="Toggle password visibility" tabindex="-1">
+                  <i class="fa-regular fa-eye"></i>
+                </button>
+                <span class="input-focus-border"></span>
+              </div>
+            </div>
+
+            <div class="auth-field-group">
+              <label for="reset-confirm-password" class="auth-label">Confirm Password</label>
+              <div class="auth-input-wrapper">
+                <i class="fa-solid fa-check-double input-lead-icon"></i>
+                <input type="password" id="reset-confirm-password" placeholder="Re-enter new password" class="auth-input" required autocomplete="new-password">
+                <span class="input-focus-border"></span>
+              </div>
+            </div>
+
+            <div id="reset-error" class="auth-error-banner hidden">
+              <i class="fa-solid fa-circle-exclamation error-icon"></i>
+              <span id="reset-error-text">Invalid code or password.</span>
+            </div>
+
+            <button type="submit" id="btn-reset-submit" class="btn btn-primary btn-auth-action">
+              <span class="btn-action-text"><i class="fa-solid fa-circle-check"></i> Update Password</span>
+            </button>
+          </form>
+
+          <div class="auth-footer-prompt text-center">
+            <a href="#" id="link-reset-back-login" class="auth-back-link">
+              <i class="fa-solid fa-arrow-left"></i> Back to Sign In
             </a>
           </div>
         </div>

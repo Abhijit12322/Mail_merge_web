@@ -1,14 +1,45 @@
 const nodemailer = require('nodemailer');
 const { File } = require('megajs');
+const { dbGet } = require('../database');
+
+const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function isSafeRemoteUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host === '169.254.169.254' ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 module.exports = async (req, res) => {
   // Handle CORS
-  res.setHeader('Access-Control-Allow-Credentials', true);
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
+  const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
+  res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+  if (allowedOrigin !== '*') {
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
+    'Authorization, X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
   );
 
   if (req.method === 'OPTIONS') {
@@ -18,6 +49,32 @@ module.exports = async (req, res) => {
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // Authenticate request via Bearer session token
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Unauthorized. Valid session token is required to send emails.' });
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const session = await dbGet(
+      'SELECT s.* FROM sessions s WHERE s.token = ? AND s.logout_time IS NULL',
+      [token]
+    );
+    if (!session) {
+      return res.status(401).json({ error: 'Invalid or expired session. Please sign in again.' });
+    }
+    let loginTimeStr = session.login_time;
+    if (typeof loginTimeStr === 'string' && !loginTimeStr.endsWith('Z')) {
+      loginTimeStr = loginTimeStr.replace(' ', 'T') + 'Z';
+    }
+    if (Date.now() - new Date(loginTimeStr).getTime() > SESSION_MAX_AGE_MS) {
+      return res.status(401).json({ error: 'Session expired. Please sign in again.' });
+    }
+  } catch (authErr) {
+    console.error('Auth verification error in send-email:', authErr);
+    return res.status(500).json({ error: 'Failed to verify session.' });
   }
 
   const { email } = req.body;
@@ -43,6 +100,11 @@ module.exports = async (req, res) => {
     return res.status(400).json({ error: 'Incomplete email details. Recipient (to), subject, and content are required.' });
   }
 
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(String(to).trim())) {
+    return res.status(400).json({ error: 'Invalid recipient email address.' });
+  }
+
   try {
     // Create transporter
     const transporter = nodemailer.createTransport({
@@ -65,6 +127,12 @@ module.exports = async (req, res) => {
       resolvedAttachments = [];
       for (const att of attachments) {
         if (att.url) {
+          if (!isSafeRemoteUrl(att.url)) {
+            return res.status(400).json({
+              success: false,
+              error: `Blocked unsafe or invalid attachment URL: ${att.url}`
+            });
+          }
           const isMega = att.url.toLowerCase().includes('mega.nz');
           if (isMega) {
             try {

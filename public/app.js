@@ -34,6 +34,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const loginView = document.getElementById('login-view');
   const signupView = document.getElementById('signup-view');
   const verifyView = document.getElementById('verify-view');
+  const forgotView = document.getElementById('forgot-view');
+  const resetView = document.getElementById('reset-view');
   const tabAuthLogin = document.getElementById('tab-auth-login');
   const tabAuthSignup = document.getElementById('tab-auth-signup');
 
@@ -64,6 +66,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const linkGotoSignup = document.getElementById('link-goto-signup');
   const linkGotoLogin = document.getElementById('link-goto-login');
   const linkBackToSignup = document.getElementById('link-back-to-signup');
+  const linkGotoForgot = document.getElementById('link-goto-forgot');
+  const linkForgotBackLogin = document.getElementById('link-forgot-back-login');
+  const linkResetBackLogin = document.getElementById('link-reset-back-login');
+
+  // Forgot & Reset Password Selectors
+  const forgotForm = document.getElementById('forgot-form');
+  const forgotIdentifierInput = document.getElementById('forgot-identifier');
+  const forgotError = document.getElementById('forgot-error');
+  const forgotErrorText = document.getElementById('forgot-error-text');
+
+  const resetForm = document.getElementById('reset-form');
+  const resetIdentifierDisplay = document.getElementById('reset-identifier-display');
+  const resetCodeInput = document.getElementById('reset-code');
+  const resetNewPasswordInput = document.getElementById('reset-new-password');
+  const resetConfirmPasswordInput = document.getElementById('reset-confirm-password');
+  const resetError = document.getElementById('reset-error');
+  const resetErrorText = document.getElementById('reset-error-text');
+  let pendingResetIdentifier = '';
   
   // Sidebar (Recipients & Placeholders)
   const csvDropzone = document.getElementById('csv-dropzone');
@@ -89,10 +109,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const tabBtnPreview = document.getElementById('tab-btn-preview');
   const tabBtnSend = document.getElementById('tab-btn-send');
 
-  // Tab 1: Composer
+  // Tab 1: Composer & Rich Text Editor
   const emailFromName = document.getElementById('email-from-name');
   const emailSubject = document.getElementById('email-subject');
   const emailBody = document.getElementById('email-body');
+  const emailBodyEditor = document.getElementById('email-body-editor');
+  const rteToolbar = document.getElementById('rte-toolbar');
+  const rteModeBadge = document.getElementById('rte-mode-badge');
+  let isHtmlSourceMode = false;
+  let savedEditorRange = null;
 
   // Tab 2: Live Preview
   const btnPrevRecipient = document.getElementById('btn-prev-recipient');
@@ -157,10 +182,305 @@ document.addEventListener('DOMContentLoaded', () => {
   // Track focused field for placeholder insertion
   emailSubject.addEventListener('focus', () => activeInputField = emailSubject);
   emailBody.addEventListener('focus', () => activeInputField = emailBody);
+  if (emailBodyEditor) {
+    emailBodyEditor.addEventListener('focus', () => activeInputField = emailBodyEditor);
+    emailBodyEditor.addEventListener('keyup', saveEditorSelection);
+    emailBodyEditor.addEventListener('mouseup', saveEditorSelection);
+    emailBodyEditor.addEventListener('input', () => {
+      if (recipientsData.length > 0) updateLivePreview();
+    });
+  }
 
-  // Default focus to body if none was selected
+  // Default focus to rich text editor if available
   if (!activeInputField) {
-    activeInputField = emailBody;
+    activeInputField = emailBodyEditor || emailBody;
+  }
+
+  function saveEditorSelection() {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && emailBodyEditor && emailBodyEditor.contains(sel.anchorNode)) {
+      savedEditorRange = sel.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function restoreEditorSelection() {
+    if (!emailBodyEditor) return;
+    emailBodyEditor.focus();
+    if (savedEditorRange) {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedEditorRange);
+    }
+  }
+
+  function getEmailBodyHtml() {
+    if (isHtmlSourceMode) {
+      return emailBody.value || '';
+    }
+    if (!emailBodyEditor) return emailBody.value || '';
+    const html = emailBodyEditor.innerHTML.trim();
+    if (html === '<br>' || html === '<div><br></div>') return '';
+    return emailBodyEditor.innerHTML;
+  }
+
+  function getEmailBodyPlainText() {
+    if (isHtmlSourceMode) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = emailBody.value || '';
+      return (tmp.textContent || tmp.innerText || '').trim();
+    }
+    return emailBodyEditor ? (emailBodyEditor.innerText || '').trim() : (emailBody.value || '').trim();
+  }
+
+  // --- Gmail-Style Rich Text Formatting Toolbar ---
+  const rteFontBtn = document.getElementById('rte-font-btn');
+  const rteFontMenu = document.getElementById('rte-font-menu');
+  const rteFontLabel = document.getElementById('rte-font-label');
+  const rteSizeBtn = document.getElementById('rte-size-btn');
+  const rteSizeMenu = document.getElementById('rte-size-menu');
+  const rteColorBtn = document.getElementById('rte-color-btn');
+  const rteColorMenu = document.getElementById('rte-color-menu');
+  const rteAlignBtn = document.getElementById('rte-align-btn');
+  const rteAlignMenu = document.getElementById('rte-align-menu');
+  const rteQuoteBtn = document.getElementById('rte-quote-btn');
+  const btnToggleFormatting = document.getElementById('btn-toggle-formatting');
+  const btnRteAttach = document.getElementById('btn-rte-attach');
+  const btnRteLink = document.getElementById('btn-rte-link');
+  const btnRteEmoji = document.getElementById('btn-rte-emoji');
+  const btnToggleHtmlSource = document.getElementById('btn-toggle-html-source');
+  const btnQuickPreview = document.getElementById('btn-quick-preview');
+  const rteLinkPopover = document.getElementById('rte-link-popover');
+  const rteEmojiPopover = document.getElementById('rte-emoji-popover');
+  const rteLinkText = document.getElementById('rte-link-text');
+  const rteLinkUrl = document.getElementById('rte-link-url');
+  const btnApplyLink = document.getElementById('btn-apply-link');
+  const btnCloseLinkPopover = document.getElementById('btn-close-link-popover');
+
+  function closeAllRteMenus() {
+    [rteFontMenu, rteSizeMenu, rteColorMenu, rteAlignMenu].forEach(m => {
+      if (m) m.classList.remove('open');
+    });
+  }
+
+  function closeAllRtePopovers() {
+    if (rteLinkPopover) rteLinkPopover.classList.add('hidden');
+    if (rteEmojiPopover) rteEmojiPopover.classList.add('hidden');
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.rte-dropdown')) closeAllRteMenus();
+    if (!e.target.closest('.rte-popover') && !e.target.closest('#btn-rte-link') && !e.target.closest('#btn-rte-emoji')) {
+      closeAllRtePopovers();
+    }
+  });
+
+  function execRteCommand(cmd, value = null) {
+    if (isHtmlSourceMode) return;
+    restoreEditorSelection();
+    document.execCommand(cmd, false, value);
+    saveEditorSelection();
+    updateRteActiveStates();
+    if (recipientsData.length > 0) updateLivePreview();
+  }
+
+  function updateRteActiveStates() {
+    if (!rteToolbar || isHtmlSourceMode) return;
+    rteToolbar.querySelectorAll('.rte-tool-btn[data-cmd]').forEach(btn => {
+      const cmd = btn.getAttribute('data-cmd');
+      try {
+        btn.classList.toggle('active', document.queryCommandState(cmd));
+      } catch {
+        // Ignore unsupported queryCommandState
+      }
+    });
+  }
+
+  if (emailBodyEditor) {
+    emailBodyEditor.addEventListener('keyup', updateRteActiveStates);
+    emailBodyEditor.addEventListener('mouseup', updateRteActiveStates);
+  }
+
+  if (rteToolbar) {
+    rteToolbar.querySelectorAll('.rte-tool-btn[data-cmd]').forEach(btn => {
+      btn.addEventListener('mousedown', (e) => e.preventDefault());
+      btn.addEventListener('click', () => {
+        execRteCommand(btn.getAttribute('data-cmd'));
+      });
+    });
+  }
+
+  if (rteFontBtn && rteFontMenu) {
+    rteFontBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    rteFontBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = rteFontMenu.classList.contains('open');
+      closeAllRteMenus();
+      if (!wasOpen) rteFontMenu.classList.add('open');
+    });
+    rteFontMenu.querySelectorAll('button[data-font]').forEach(opt => {
+      opt.addEventListener('mousedown', (e) => e.preventDefault());
+      opt.addEventListener('click', () => {
+        execRteCommand('fontName', opt.getAttribute('data-font'));
+        if (rteFontLabel) rteFontLabel.textContent = opt.getAttribute('data-label');
+        closeAllRteMenus();
+      });
+    });
+  }
+
+  if (rteSizeBtn && rteSizeMenu) {
+    rteSizeBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    rteSizeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = rteSizeMenu.classList.contains('open');
+      closeAllRteMenus();
+      if (!wasOpen) rteSizeMenu.classList.add('open');
+    });
+    rteSizeMenu.querySelectorAll('button[data-size]').forEach(opt => {
+      opt.addEventListener('mousedown', (e) => e.preventDefault());
+      opt.addEventListener('click', () => {
+        execRteCommand('fontSize', opt.getAttribute('data-size'));
+        closeAllRteMenus();
+      });
+    });
+  }
+
+  if (rteColorBtn && rteColorMenu) {
+    rteColorBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    rteColorBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = rteColorMenu.classList.contains('open');
+      closeAllRteMenus();
+      if (!wasOpen) rteColorMenu.classList.add('open');
+    });
+    rteColorMenu.querySelectorAll('.rte-swatches button[data-color]').forEach(swatch => {
+      swatch.addEventListener('mousedown', (e) => e.preventDefault());
+      swatch.addEventListener('click', () => {
+        const type = swatch.closest('.rte-swatches').getAttribute('data-color-type');
+        const color = swatch.getAttribute('data-color');
+        execRteCommand(type, color);
+        if (type === 'foreColor') {
+          const aEl = rteColorBtn.querySelector('.rte-color-a');
+          if (aEl) aEl.style.borderBottomColor = color;
+        }
+        closeAllRteMenus();
+      });
+    });
+  }
+
+  if (rteAlignBtn && rteAlignMenu) {
+    rteAlignBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    rteAlignBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = rteAlignMenu.classList.contains('open');
+      closeAllRteMenus();
+      if (!wasOpen) rteAlignMenu.classList.add('open');
+    });
+    rteAlignMenu.querySelectorAll('button[data-cmd]').forEach(opt => {
+      opt.addEventListener('mousedown', (e) => e.preventDefault());
+      opt.addEventListener('click', () => {
+        execRteCommand(opt.getAttribute('data-cmd'));
+        closeAllRteMenus();
+      });
+    });
+  }
+
+  if (rteQuoteBtn) {
+    rteQuoteBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    rteQuoteBtn.addEventListener('click', () => {
+      execRteCommand('formatBlock', 'blockquote');
+    });
+  }
+
+  if (btnToggleFormatting && rteToolbar) {
+    btnToggleFormatting.addEventListener('click', () => {
+      rteToolbar.classList.toggle('hidden');
+      btnToggleFormatting.classList.toggle('active', !rteToolbar.classList.contains('hidden'));
+    });
+  }
+
+  if (btnRteAttach && attachmentsFileInput) {
+    btnRteAttach.addEventListener('click', () => attachmentsFileInput.click());
+  }
+
+  if (btnRteLink && rteLinkPopover) {
+    btnRteLink.addEventListener('click', (e) => {
+      e.stopPropagation();
+      saveEditorSelection();
+      const wasHidden = rteLinkPopover.classList.contains('hidden');
+      closeAllRtePopovers();
+      if (wasHidden) {
+        const selText = window.getSelection() ? window.getSelection().toString() : '';
+        if (rteLinkText) rteLinkText.value = selText;
+        if (rteLinkUrl) rteLinkUrl.value = '';
+        rteLinkPopover.classList.remove('hidden');
+        if (rteLinkUrl) rteLinkUrl.focus();
+      }
+    });
+  }
+
+  if (btnCloseLinkPopover) {
+    btnCloseLinkPopover.addEventListener('click', closeAllRtePopovers);
+  }
+
+  if (btnApplyLink) {
+    btnApplyLink.addEventListener('click', () => {
+      const url = (rteLinkUrl ? rteLinkUrl.value.trim() : '');
+      const text = (rteLinkText ? rteLinkText.value.trim() : '') || url;
+      if (!url) return;
+      const safeHref = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+      const linkHtml = `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+      insertHtmlAtCursor(activeInputField || emailBodyEditor, linkHtml);
+      closeAllRtePopovers();
+    });
+  }
+
+  if (btnRteEmoji && rteEmojiPopover) {
+    btnRteEmoji.addEventListener('click', (e) => {
+      e.stopPropagation();
+      saveEditorSelection();
+      const wasHidden = rteEmojiPopover.classList.contains('hidden');
+      closeAllRtePopovers();
+      if (wasHidden) rteEmojiPopover.classList.remove('hidden');
+    });
+    rteEmojiPopover.querySelectorAll('.emoji-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        insertHtmlAtCursor(activeInputField || emailBodyEditor, btn.textContent);
+        closeAllRtePopovers();
+      });
+    });
+  }
+
+  if (btnToggleHtmlSource && emailBodyEditor) {
+    btnToggleHtmlSource.addEventListener('click', () => {
+      isHtmlSourceMode = !isHtmlSourceMode;
+      btnToggleHtmlSource.classList.toggle('active', isHtmlSourceMode);
+      if (isHtmlSourceMode) {
+        emailBody.value = emailBodyEditor.innerHTML;
+        emailBodyEditor.classList.add('hidden');
+        emailBody.classList.remove('hidden');
+        if (rteToolbar) rteToolbar.classList.add('hidden');
+        if (rteModeBadge) rteModeBadge.innerHTML = '<i class="fa-solid fa-code"></i> HTML Source';
+        activeInputField = emailBody;
+        emailBody.focus();
+      } else {
+        emailBodyEditor.innerHTML = emailBody.value;
+        emailBody.classList.add('hidden');
+        emailBodyEditor.classList.remove('hidden');
+        if (rteToolbar && btnToggleFormatting && btnToggleFormatting.classList.contains('active')) {
+          rteToolbar.classList.remove('hidden');
+        }
+        if (rteModeBadge) rteModeBadge.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Rich Text';
+        activeInputField = emailBodyEditor;
+        emailBodyEditor.focus();
+      }
+      if (recipientsData.length > 0) updateLivePreview();
+    });
+  }
+
+  if (btnQuickPreview) {
+    btnQuickPreview.addEventListener('click', () => {
+      switchTab('tab-preview');
+    });
   }
 
   // --- Tab Navigation Trigger ---
@@ -665,29 +985,29 @@ document.addEventListener('DOMContentLoaded', () => {
     if (loginError) loginError.classList.add('hidden');
     if (signupError) signupError.classList.add('hidden');
     if (verifyError) verifyError.classList.add('hidden');
+    if (forgotError) forgotError.classList.add('hidden');
+    if (resetError) resetError.classList.add('hidden');
+
+    [loginView, signupView, verifyView, forgotView, resetView].forEach(v => {
+      if (v) v.classList.add('hidden');
+    });
 
     if (mode === 'login') {
-      loginView.classList.remove('hidden');
-      signupView.classList.add('hidden');
-      verifyView.classList.add('hidden');
+      if (loginView) loginView.classList.remove('hidden');
       if (tabAuthLogin) tabAuthLogin.classList.add('active');
       if (tabAuthSignup) tabAuthSignup.classList.remove('active');
       if (authSegmentedNav) authSegmentedNav.classList.remove('slide-right');
       setAvatarState('idle', "Welcome back! Please sign in. 👋");
       if (loginUsernameInput) loginUsernameInput.focus();
     } else if (mode === 'signup') {
-      signupView.classList.remove('hidden');
-      loginView.classList.add('hidden');
-      verifyView.classList.add('hidden');
+      if (signupView) signupView.classList.remove('hidden');
       if (tabAuthSignup) tabAuthSignup.classList.add('active');
       if (tabAuthLogin) tabAuthLogin.classList.remove('active');
       if (authSegmentedNav) authSegmentedNav.classList.add('slide-right');
       setAvatarState('idle', "Create your account to get started! 🚀");
       if (signupUsernameInput) signupUsernameInput.focus();
     } else if (mode === 'verify') {
-      verifyView.classList.remove('hidden');
-      loginView.classList.add('hidden');
-      signupView.classList.add('hidden');
+      if (verifyView) verifyView.classList.remove('hidden');
       if (tabAuthLogin) tabAuthLogin.classList.remove('active');
       if (tabAuthSignup) tabAuthSignup.classList.remove('active');
       setAvatarState('idle', "Check your email for the 6-digit code! 📩");
@@ -695,7 +1015,135 @@ document.addEventListener('DOMContentLoaded', () => {
         otpDigitBoxes.forEach(b => { b.value = ''; b.classList.remove('filled'); });
         otpDigitBoxes[0].focus();
       }
+    } else if (mode === 'forgot') {
+      if (forgotView) forgotView.classList.remove('hidden');
+      if (tabAuthLogin) tabAuthLogin.classList.remove('active');
+      if (tabAuthSignup) tabAuthSignup.classList.remove('active');
+      setAvatarState('idle', "No worries! Let's recover your account. 🔐");
+      if (forgotIdentifierInput) forgotIdentifierInput.focus();
+    } else if (mode === 'reset') {
+      if (resetView) resetView.classList.remove('hidden');
+      if (tabAuthLogin) tabAuthLogin.classList.remove('active');
+      if (tabAuthSignup) tabAuthSignup.classList.remove('active');
+      setAvatarState('idle', "Enter the 6-digit code and a strong password! 🛡️");
+      if (resetCodeInput) resetCodeInput.focus();
     }
+  }
+
+  if (linkGotoForgot) {
+    linkGotoForgot.addEventListener('click', (e) => {
+      e.preventDefault();
+      switchAuthView('forgot');
+    });
+  }
+  if (linkForgotBackLogin) {
+    linkForgotBackLogin.addEventListener('click', (e) => {
+      e.preventDefault();
+      switchAuthView('login');
+    });
+  }
+  if (linkResetBackLogin) {
+    linkResetBackLogin.addEventListener('click', (e) => {
+      e.preventDefault();
+      switchAuthView('login');
+    });
+  }
+
+  if (forgotForm) {
+    forgotForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const identifier = forgotIdentifierInput ? forgotIdentifierInput.value.trim() : '';
+      if (!identifier) {
+        triggerShakeError(forgotError, forgotErrorText, 'Please enter your username or email.');
+        return;
+      }
+      if (forgotError) forgotError.classList.add('hidden');
+      const submitBtn = forgotForm.querySelector('button[type="submit"]');
+      const originalBtnHTML = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending Code...';
+
+      try {
+        const response = await fetch('/api/auth/forgot-password-start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier })
+        });
+        const data = await response.json();
+        if (response.ok && data.success) {
+          pendingResetIdentifier = identifier;
+          if (resetIdentifierDisplay) resetIdentifierDisplay.textContent = identifier;
+          if (resetCodeInput) resetCodeInput.value = '';
+          if (resetNewPasswordInput) resetNewPasswordInput.value = '';
+          if (resetConfirmPasswordInput) resetConfirmPasswordInput.value = '';
+          switchAuthView('reset');
+        } else {
+          triggerShakeError(forgotError, forgotErrorText, data.error || 'Failed to send reset code.');
+        }
+      } catch (err) {
+        console.error(err);
+        triggerShakeError(forgotError, forgotErrorText, 'Server connection failed. Please try again.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHTML;
+      }
+    });
+  }
+
+  if (resetForm) {
+    resetForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = resetCodeInput ? resetCodeInput.value.trim() : '';
+      const newPassword = resetNewPasswordInput ? resetNewPasswordInput.value : '';
+      const confirmPassword = resetConfirmPasswordInput ? resetConfirmPasswordInput.value : '';
+
+      if (!code || code.length < 6) {
+        triggerShakeError(resetError, resetErrorText, 'Please enter the 6-digit reset code.');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        triggerShakeError(resetError, resetErrorText, 'Passwords do not match.');
+        return;
+      }
+      if (newPassword.length < 8) {
+        triggerShakeError(resetError, resetErrorText, 'Password must be at least 8 characters with uppercase, lowercase, number, and symbol.');
+        return;
+      }
+
+      if (resetError) resetError.classList.add('hidden');
+      const submitBtn = resetForm.querySelector('button[type="submit"]');
+      const originalBtnHTML = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating Password...';
+
+      try {
+        const response = await fetch('/api/auth/forgot-password-verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            identifier: pendingResetIdentifier,
+            code,
+            newPassword
+          })
+        });
+        const data = await response.json();
+        if (response.ok && data.success) {
+          if (loginUsernameInput && pendingResetIdentifier) {
+            loginUsernameInput.value = pendingResetIdentifier;
+          }
+          switchAuthView('login');
+          setAvatarState('celebrate', '🎉 Password reset successful! Sign in now.');
+        } else {
+          triggerShakeError(resetError, resetErrorText, data.error || 'Failed to reset password.');
+        }
+      } catch (err) {
+        console.error(err);
+        triggerShakeError(resetError, resetErrorText, 'Server connection failed. Please try again.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHTML;
+      }
+    });
   }
 
   function showLogin(show) {
@@ -1282,7 +1730,7 @@ document.addEventListener('DOMContentLoaded', () => {
           contentType: pendingImageFile.type
         };
 
-        insertHtmlAtCursor(emailBody, `<img src="cid:${cid}" style="max-width: 100%; height: auto;" />`);
+        insertHtmlAtCursor(activeInputField || emailBodyEditor || emailBody, `<img src="cid:${cid}" style="max-width: 100%; height: auto;" />`);
         renderInlineImagesList();
         closeImageModal();
       } catch (err) {
@@ -1297,18 +1745,26 @@ document.addEventListener('DOMContentLoaded', () => {
       const alt = imageAltInput.value.trim();
       const altAttr = alt ? ` alt="${alt}"` : '';
 
-      insertHtmlAtCursor(emailBody, `<img src="${url}"${altAttr} style="max-width: 100%; height: auto;" />`);
+      insertHtmlAtCursor(activeInputField || emailBodyEditor || emailBody, `<img src="${url}"${altAttr} style="max-width: 100%; height: auto;" />`);
       closeImageModal();
     }
   });
 
-  function insertHtmlAtCursor(textarea, htmlText) {
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const originalValue = textarea.value;
-    textarea.value = originalValue.substring(0, start) + htmlText + originalValue.substring(end);
-    textarea.selectionStart = textarea.selectionEnd = start + htmlText.length;
-    textarea.focus();
+  function insertHtmlAtCursor(targetEl, htmlText) {
+    const el = targetEl || (isHtmlSourceMode ? emailBody : (emailBodyEditor || emailBody));
+    if (el && el.isContentEditable) {
+      restoreEditorSelection();
+      document.execCommand('insertHTML', false, htmlText);
+      saveEditorSelection();
+      updateLivePreview();
+      return;
+    }
+    const start = el.selectionStart || 0;
+    const end = el.selectionEnd || 0;
+    const originalValue = el.value || '';
+    el.value = originalValue.substring(0, start) + htmlText + originalValue.substring(end);
+    el.selectionStart = el.selectionEnd = start + htmlText.length;
+    el.focus();
     updateLivePreview();
   }
 
@@ -1350,7 +1806,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnInsert.title = 'Insert into template';
         btnInsert.innerHTML = '<i class="fa-solid fa-square-plus"></i>';
         btnInsert.addEventListener('click', () => {
-          insertHtmlAtCursor(emailBody, `<img src="cid:${cid}" style="max-width: 100%; height: auto;" />`);
+          insertHtmlAtCursor(activeInputField || emailBodyEditor || emailBody, `<img src="cid:${cid}" style="max-width: 100%; height: auto;" />`);
         });
         
         const btnDelete = document.createElement('button');
@@ -1486,11 +1942,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Insert tag into focused input
   function insertPlaceholder(tagName) {
-    const el = activeInputField || emailBody;
+    const el = activeInputField || (isHtmlSourceMode ? emailBody : (emailBodyEditor || emailBody));
     const tagText = `{{${tagName}}}`;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const originalValue = el.value;
+    if (el && el.isContentEditable) {
+      restoreEditorSelection();
+      document.execCommand('insertText', false, tagText);
+      saveEditorSelection();
+      if (recipientsData.length > 0) updateLivePreview();
+      return;
+    }
+    const start = el.selectionStart || 0;
+    const end = el.selectionEnd || 0;
+    const originalValue = el.value || '';
     el.value = originalValue.substring(0, start) + tagText + originalValue.substring(end);
     el.selectionStart = el.selectionEnd = start + tagText.length;
     el.focus();
@@ -1604,7 +2067,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Subject and Body interpolations
     const subRaw = emailSubject.value.trim() || 'No Subject';
-    const bodyRaw = emailBody.value || '';
+    const bodyRaw = getEmailBodyHtml();
     
     const subjectRendered = renderTemplate(subRaw, row);
     const bodyRendered = renderTemplate(bodyRaw, row);
@@ -1620,7 +2083,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const dataUri = `data:${img.contentType};base64,${img.content}`;
         previewHtml = previewHtml.replace(new RegExp(`cid:${cid}`, 'g'), dataUri);
       }
-      previewRenderedBody.innerHTML = previewHtml.replace(/\r?\n/g, '<br>');
+      previewRenderedBody.innerHTML = previewHtml;
     } else {
       previewRenderedBody.textContent = bodyRendered;
     }
@@ -1839,8 +2302,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const subjectText = emailSubject.value.trim();
-    const bodyText = emailBody.value.trim();
-    if (!subjectText || !bodyText) {
+    const bodyText = getEmailBodyPlainText();
+    const bodyHtmlCheck = getEmailBodyHtml().trim();
+    if (!subjectText || (!bodyText && !bodyHtmlCheck)) {
       alert('Please fill out both the Subject and Body email templates.');
       switchTab('tab-compose');
       return;
@@ -1888,6 +2352,10 @@ document.addEventListener('DOMContentLoaded', () => {
     emailFromName.disabled = disabled;
     emailSubject.disabled = disabled;
     emailBody.disabled = disabled;
+    if (emailBodyEditor) {
+      emailBodyEditor.contentEditable = disabled ? 'false' : 'true';
+      emailBodyEditor.style.opacity = disabled ? '0.6' : '1';
+    }
     csvFileInput.disabled = disabled;
     if (disabled) {
       csvDropzone.style.pointerEvents = 'none';
@@ -1967,7 +2435,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Interpolate template for current recipient
     const subjectRendered = renderTemplate(emailSubject.value.trim(), row);
-    const bodyRendered = renderTemplate(emailBody.value, row);
+    const bodyRendered = renderTemplate(getEmailBodyHtml(), row);
 
     // Add immediate temporary log showing sending state
     const logRow = logSendStatus(currentQueueIndex, row.Email, subjectRendered, 'sending', 'Connecting to SMTP server...');
@@ -2085,8 +2553,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Prepare payload
     const hasHtml = /<[a-z][\s\S]*>/i.test(bodyRendered);
-    const htmlBody = hasHtml ? bodyRendered.replace(/\r?\n/g, '<br>') : undefined;
-    const textBody = hasHtml ? undefined : bodyRendered;
+    const htmlBody = hasHtml ? bodyRendered : undefined;
+    const textTmp = document.createElement('div');
+    textTmp.innerHTML = bodyRendered;
+    const plainFallback = (textTmp.textContent || textTmp.innerText || '').trim();
+    const textBody = hasHtml ? (plainFallback || undefined) : bodyRendered;
 
     const emailPayload = {
       email: {
@@ -2102,10 +2573,21 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const response = await fetch('/api/send-email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
         body: JSON.stringify(emailPayload)
       });
       const data = await response.json();
+
+      if (response.status === 401) {
+        failedCount++;
+        updateLogRow(logRow, 'failed', data.error || 'Session expired. Please sign in again.');
+        stopQueueRunner('Session expired');
+        showLogin(true);
+        return;
+      }
 
       if (response.ok && data.success) {
         successCount++;

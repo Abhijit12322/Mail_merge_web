@@ -1,5 +1,6 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 let pgPool = null;
 const isPostgres = !!(process.env.POSTGRES_URL || process.env.DATABASE_URL);
@@ -100,7 +101,17 @@ async function initDb() {
         username VARCHAR(255) NOT NULL,
         password_hash TEXT NOT NULL,
         verification_code VARCHAR(10) NOT NULL,
-        expires_at TIMESTAMP NOT NULL
+        expires_at TIMESTAMP NOT NULL,
+        attempts INTEGER DEFAULT 0
+      )
+    `);
+
+    await rawDbRun(`
+      CREATE TABLE IF NOT EXISTS password_resets (
+        email VARCHAR(255) PRIMARY KEY,
+        code VARCHAR(10) NOT NULL,
+        expires_at TIMESTAMP NOT NULL,
+        attempts INTEGER DEFAULT 0
       )
     `);
   } else {
@@ -144,17 +155,33 @@ async function initDb() {
         username TEXT NOT NULL,
         password_hash TEXT NOT NULL,
         verification_code TEXT NOT NULL,
-        expires_at DATETIME NOT NULL
+        expires_at DATETIME NOT NULL,
+        attempts INTEGER DEFAULT 0
       )
     `);
 
-    // Migrate pending_users table if username column is missing
+    // Migrate pending_users table if username or attempts column is missing
     try {
       await rawDbRun('ALTER TABLE pending_users ADD COLUMN username TEXT');
       console.log('Migrated: Added username column to pending_users table.');
     } catch (err) {
       // Column already exists, ignore
     }
+    try {
+      await rawDbRun('ALTER TABLE pending_users ADD COLUMN attempts INTEGER DEFAULT 0');
+    } catch (err) {
+      // Column already exists, ignore
+    }
+
+    // Password Resets Table (for forgot password OTP)
+    await rawDbRun(`
+      CREATE TABLE IF NOT EXISTS password_resets (
+        email TEXT UNIQUE PRIMARY KEY,
+        code TEXT NOT NULL,
+        expires_at DATETIME NOT NULL,
+        attempts INTEGER DEFAULT 0
+      )
+    `);
   }
 
   console.log('Database tables verified/created successfully.');
@@ -174,11 +201,15 @@ async function initDb() {
   // Seed default admin if no users exist
   const existingAdmin = await rawDbGet('SELECT * FROM users WHERE username = ?', ['admin']);
   if (!existingAdmin) {
-    const defaultPassword = 'admin123';
-    const salt = await bcrypt.genSalt(10);
+    const defaultPassword = process.env.ADMIN_PASSWORD || crypto.randomBytes(9).toString('base64url');
+    const salt = await bcrypt.genSalt(12);
     const hash = await bcrypt.hash(defaultPassword, salt);
     await rawDbRun('INSERT INTO users (username, password_hash, email) VALUES (?, ?, ?)', ['admin', hash, 'admin@localhost']);
-    console.log('Default admin user seeded successfully (admin / admin123).');
+    if (process.env.ADMIN_PASSWORD) {
+      console.log('Default admin user seeded from ADMIN_PASSWORD environment variable.');
+    } else {
+      console.log(`Default admin user seeded (username: admin, generated password: ${defaultPassword}). Please change it after login.`);
+    }
   }
 }
 
