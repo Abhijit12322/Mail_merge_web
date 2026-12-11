@@ -248,10 +248,8 @@ app.post('/api/auth/forgot-password-start', authRateLimiter(8), async (req, res)
   try {
     const user = await dbGet('SELECT * FROM users WHERE username = ? OR email = ?', [lookup, lookup]);
     if (!user) {
-      // Return generic success to avoid user enumeration
-      return res.status(200).json({
-        success: true,
-        message: 'If an account matches that username or email, a 6-digit reset code has been sent.'
+      return res.status(404).json({
+        error: 'No account found with that username or email.'
       });
     }
 
