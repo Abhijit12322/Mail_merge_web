@@ -98,10 +98,13 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 10px 20px 10px;
-  border-bottom: 1px solid var(--border-color);
-  margin-bottom: 20px;
-  height: 70px;
+  padding: 12px 20px;
+  background: rgba(17, 20, 36, 0.72);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-md);
+  margin-bottom: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
 .brand {
@@ -439,24 +442,27 @@ body {
 
 /* Tabs Navigation */
 .tabs-nav {
-  display: flex;
+  display: inline-flex;
   gap: 6px;
   margin-bottom: 12px;
-  border-bottom: 1px solid var(--border-color);
-  padding-bottom: 4px;
+  padding: 5px;
+  background: rgba(17, 20, 36, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  width: fit-content;
 }
 
 .tab-link {
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   outline: none;
   color: var(--text-secondary);
-  padding: 12px 20px;
+  padding: 9px 18px;
   font-family: var(--font-heading);
   font-weight: 500;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   cursor: pointer;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-radius: 8px;
   position: relative;
   display: flex;
   align-items: center;
@@ -465,28 +471,19 @@ body {
 }
 
 .tab-link i {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 }
 
 .tab-link:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .tab-link.active {
-  color: var(--text-primary);
-}
-
-.tab-link.active::after {
-  content: '';
-  position: absolute;
-  bottom: -5px;
-  left: 0;
-  width: 100%;
-  height: 3px;
-  background: var(--primary-gradient);
-  border-radius: 3px 3px 0 0;
-  box-shadow: 0 -2px 10px var(--primary-glow);
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.28) 0%, rgba(139, 92, 246, 0.24) 100%);
+  border-color: rgba(129, 140, 248, 0.38);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.2);
 }
 
 /* Tab Content Areas */
@@ -556,6 +553,23 @@ body {
   height: 100%;
   padding: 18px 20px;
   min-height: 0;
+}
+
+.compose-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.compose-meta-grid .form-group {
+  margin-bottom: 0;
+}
+
+@media (max-width: 768px) {
+  .compose-meta-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .compose-fields .form-group {
