@@ -88,6 +88,18 @@ This project is pre-configured for **Vercel** via `vercel.json`:
    - `/api/*` → `/api/index.js` (Express API)
    - `/*` → `/public/*` (Static frontend assets)
 
+### Deploying to Multiple Vercel Hobby Accounts from One GitHub Repo
+On Vercel's Hobby plan, automatic Git deployments only run when the Git commit author matches the Vercel account owner. To deploy the same repo to multiple Vercel accounts (e.g., separate club/chapter accounts), use **GitHub Actions**:
+
+1. **Collect 3 values from each Vercel account**:
+   - **Token (`VERCEL_TOKEN_*`)**: **Account Settings → Tokens → Create**
+   - **Org ID (`VERCEL_ORG_ID_*`)**: **Account Settings → General → Vercel ID** (for personal Hobby accounts) or **Team Settings → General → Team ID**
+   - **Project ID (`VERCEL_PROJECT_ID_*`)**: **Project → Settings → General → Project ID** (`prj_...`)
+2. **Add them as GitHub Repository Secrets** (**Settings → Secrets and variables → Actions**).
+3. **Add `.github/workflows/deploy-vercel.yml`** to run `vercel pull`, `vercel build --prod`, and `vercel deploy --prebuilt --prod` for each account on push to `main`.
+
+> Each Vercel project keeps its own isolated environment variables (`SMTP_USER`, `SMTP_PASS`, `POSTGRES_URL`) and will not affect other projects on the same account.
+
 ---
 
 ## 📧 Gmail App Password Reminder

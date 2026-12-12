@@ -1,0 +1,45 @@
+name: Deploy to 3 Vercel Accounts
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: IEEE
+            token: ${{ secrets.VERCEL_TOKEN_IEEE }}
+            org_id: ${{ secrets.VERCEL_ORG_ID_IEEE }}
+            project_id: ${{ secrets.VERCEL_PROJECT_ID_IEEE }}
+          - name: MTTS
+            token: ${{ secrets.VERCEL_TOKEN_MTTS }}
+            org_id: ${{ secrets.VERCEL_ORG_ID_MTTS }}
+            project_id: ${{ secrets.VERCEL_PROJECT_ID_MTTS }}
+          - name: APS
+            token: ${{ secrets.VERCEL_TOKEN_APS }}
+            org_id: ${{ secrets.VERCEL_ORG_ID_APS }}
+            project_id: ${{ secrets.VERCEL_PROJECT_ID_APS }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
+      - name: Pull Vercel Environment (${{ matrix.name }})
+        run: vercel pull --yes --environment=production --token=${{ matrix.token }}
+        env:
+          VERCEL_ORG_ID: ${{ matrix.org_id }}
+          VERCEL_PROJECT_ID: ${{ matrix.project_id }}
+      - name: Build Project Artifacts (${{ matrix.name }})
+        run: vercel build --prod --token=${{ matrix.token }}
+        env:
+          VERCEL_ORG_ID: ${{ matrix.org_id }}
+          VERCEL_PROJECT_ID: ${{ matrix.project_id }}
+      - name: Deploy to Vercel (${{ matrix.name }})
+        run: vercel deploy --prebuilt --prod --token=${{ matrix.token }}
+        env:
+          VERCEL_ORG_ID: ${{ matrix.org_id }}
+          VERCEL_PROJECT_ID: ${{ matrix.project_id }}
