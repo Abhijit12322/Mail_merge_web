@@ -89,16 +89,31 @@ This project is pre-configured for **Vercel** via `vercel.json`:
    - `/*` → `/public/*` (Static frontend assets)
 
 ### Deploying to Multiple Vercel Hobby Accounts from One GitHub Repo
-On Vercel's Hobby plan, automatic Git deployments only run when the Git commit author matches the Vercel account owner. To deploy the same repo to multiple Vercel accounts (e.g., separate club/chapter accounts), use **GitHub Actions**:
+On Vercel's Hobby plan, automatic Git-triggered deployments only run when the Git commit author matches the Vercel account owner. To deploy this single GitHub repository to multiple Vercel accounts (e.g., separate club/chapter accounts), deployments are handled by **GitHub Actions** in `.github/workflows/deploy-vercel.yml`.
 
-1. **Collect 3 values from each Vercel account**:
-   - **Token (`VERCEL_TOKEN_*`)**: **Account Settings → Tokens → Create**
-   - **Org ID (`VERCEL_ORG_ID_*`)**: **Account Settings → General → Vercel ID** (for personal Hobby accounts) or **Team Settings → General → Team ID**
-   - **Project ID (`VERCEL_PROJECT_ID_*`)**: **Project → Settings → General → Project ID** (`prj_...`)
-2. **Add them as GitHub Repository Secrets** (**Settings → Secrets and variables → Actions**).
-3. **Add `.github/workflows/deploy-vercel.yml`** to run `vercel pull`, `vercel build --prod`, and `vercel deploy --prebuilt --prod` for each account on push to `main`.
+#### How to Add Another Vercel Account
+1. **Collect 3 values from the new Vercel account**:
+   - **Token**: **Account Settings → Tokens → Create**
+   - **Org ID**: **Account Settings → General → Vercel ID** (for personal Hobby accounts) or **Team Settings → General → Team ID** (`team_...`)
+   - **Project ID**: **Project → Settings → General → Project ID** (`prj_...`)
+2. **Configure the Vercel Project's own Environment Variables** (**Project → Settings → Environment Variables**):
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`
+   - `POSTGRES_URL` (or `DATABASE_URL`) — give each project its own database so users/sessions stay isolated and persistent across serverless restarts.
+   - *(Optional)* Disconnect **Settings → Git** on the Vercel project to avoid "not a member" commit-author warnings; GitHub Actions will deploy directly.
+3. **Add 3 Secrets to GitHub** (**Repo → Settings → Secrets and variables → Actions → New repository secret**), e.g. for an account named `NEWACCOUNT`:
+   - `VERCEL_TOKEN_NEWACCOUNT`
+   - `VERCEL_ORG_ID_NEWACCOUNT`
+   - `VERCEL_PROJECT_ID_NEWACCOUNT`
+4. **Add the entry to `.github/workflows/deploy-vercel.yml`** under `jobs.deploy.strategy.matrix.include`:
+   ```yaml
+   - name: NEWACCOUNT
+     token_key: VERCEL_TOKEN_NEWACCOUNT
+     org_key: VERCEL_ORG_ID_NEWACCOUNT
+     project_key: VERCEL_PROJECT_ID_NEWACCOUNT
+   ```
+   > **Important:** GitHub Actions does not allow referencing `secrets.*` directly inside `strategy.matrix`. Always store the **secret key names** (`token_key`, `org_key`, `project_key`) in `matrix.include` so the workflow steps can resolve them via `secrets[matrix.*]`.
 
-> Each Vercel project keeps its own isolated environment variables (`SMTP_USER`, `SMTP_PASS`, `POSTGRES_URL`) and will not affect other projects on the same account.
+> Each Vercel project uses its own environment variables and `VERCEL_PROJECT_ID`, so adding or deploying this app will **not** affect any other projects hosted on the same Vercel account.
 
 ---
 

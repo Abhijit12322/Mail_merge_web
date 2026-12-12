@@ -106,19 +106,22 @@ module.exports = async (req, res) => {
   }
 
   try {
-    // Create transporter
+    // Create transporter (force IPv4 & match secure flag to port to prevent serverless hangs)
+    const parsedPort = parseInt(port, 10);
+    const isSecure = parsedPort === 465 ? true : (parsedPort === 587 ? false : (secure === true || secure === 'true'));
     const transporter = nodemailer.createTransport({
       host,
-      port: parseInt(port, 10),
-      secure: secure === true || secure === 'true', // true for port 465, false for other ports
+      port: parsedPort,
+      secure: isSecure,
+      family: 4,
       auth: {
         user,
         pass,
       },
       // Timeout configurations to prevent hanging serverless functions
-      connectionTimeout: 10000, // 10 seconds
-      greetingTimeout: 10000,
-      socketTimeout: 15000,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 12000,
     });
 
     // Resolve attachments (base64, remote URLs, MEGA links)

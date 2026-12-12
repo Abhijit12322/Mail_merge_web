@@ -79,17 +79,20 @@ function createSmtpTransporter() {
   if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
     return null;
   }
+  const parsedPort = parseInt(process.env.SMTP_PORT || '587', 10);
+  const isSecure = parsedPort === 465 ? true : (parsedPort === 587 ? false : (process.env.SMTP_SECURE === 'true' || process.env.SMTP_SECURE === true));
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST,
-    port: parseInt(process.env.SMTP_PORT || '587', 10),
-    secure: process.env.SMTP_SECURE === 'true' || process.env.SMTP_SECURE === true,
+    port: parsedPort,
+    secure: isSecure,
+    family: 4,
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS
     },
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 15000
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 12000
   });
 }
 

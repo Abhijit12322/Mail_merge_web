@@ -2570,6 +2570,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
+    const controller = new AbortController();
+    const fetchTimeout = setTimeout(() => controller.abort(), 25000);
+
     try {
       const response = await fetch('/api/send-email', {
         method: 'POST',
@@ -2577,8 +2580,10 @@ document.addEventListener('DOMContentLoaded', () => {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${authToken}`
         },
-        body: JSON.stringify(emailPayload)
+        body: JSON.stringify(emailPayload),
+        signal: controller.signal
       });
+      clearTimeout(fetchTimeout);
       const data = await response.json();
 
       if (response.status === 401) {
@@ -2597,9 +2602,13 @@ document.addEventListener('DOMContentLoaded', () => {
         updateLogRow(logRow, 'failed', data.error || 'Server error occurred.');
       }
     } catch (err) {
+      clearTimeout(fetchTimeout);
       console.error(err);
       failedCount++;
-      updateLogRow(logRow, 'failed', 'Network request failed. Is the server running?');
+      const errMsg = err.name === 'AbortError'
+        ? 'Request timed out (25s). Check Vercel SMTP_PORT/SMTP_SECURE settings.'
+        : 'Network request failed. Is the server running?';
+      updateLogRow(logRow, 'failed', errMsg);
     }
 
     currentQueueIndex++;
