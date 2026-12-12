@@ -12,34 +12,34 @@ jobs:
       matrix:
         include:
           - name: IEEE
-            token: ${{ secrets.VERCEL_TOKEN_IEEE }}
-            org_id: ${{ secrets.VERCEL_ORG_ID_IEEE }}
-            project_id: ${{ secrets.VERCEL_PROJECT_ID_IEEE }}
+            token_key: VERCEL_TOKEN_IEEE
+            org_key: VERCEL_ORG_ID_IEEE
+            project_key: VERCEL_PROJECT_ID_IEEE
           - name: MTTS
-            token: ${{ secrets.VERCEL_TOKEN_MTTS }}
-            org_id: ${{ secrets.VERCEL_ORG_ID_MTTS }}
-            project_id: ${{ secrets.VERCEL_PROJECT_ID_MTTS }}
+            token_key: VERCEL_TOKEN_MTTS
+            org_key: VERCEL_ORG_ID_MTTS
+            project_key: VERCEL_PROJECT_ID_MTTS
           - name: APS
-            token: ${{ secrets.VERCEL_TOKEN_APS }}
-            org_id: ${{ secrets.VERCEL_ORG_ID_APS }}
-            project_id: ${{ secrets.VERCEL_PROJECT_ID_APS }}
+            token_key: VERCEL_TOKEN_APS
+            org_key: VERCEL_ORG_ID_APS
+            project_key: VERCEL_PROJECT_ID_APS
 
     steps:
       - uses: actions/checkout@v4
       - name: Install Vercel CLI
         run: npm install -g vercel@latest
       - name: Pull Vercel Environment (${{ matrix.name }})
-        run: vercel pull --yes --environment=production --token=${{ matrix.token }}
+        run: vercel pull --yes --environment=production --token=${{ secrets[matrix.token_key] }}
         env:
-          VERCEL_ORG_ID: ${{ matrix.org_id }}
-          VERCEL_PROJECT_ID: ${{ matrix.project_id }}
+          VERCEL_ORG_ID: ${{ secrets[matrix.org_key] }}
+          VERCEL_PROJECT_ID: ${{ secrets[matrix.project_key] }}
       - name: Build Project Artifacts (${{ matrix.name }})
-        run: vercel build --prod --token=${{ matrix.token }}
+        run: vercel build --prod --token=${{ secrets[matrix.token_key] }}
         env:
-          VERCEL_ORG_ID: ${{ matrix.org_id }}
-          VERCEL_PROJECT_ID: ${{ matrix.project_id }}
+          VERCEL_ORG_ID: ${{ secrets[matrix.org_key] }}
+          VERCEL_PROJECT_ID: ${{ secrets[matrix.project_key] }}
       - name: Deploy to Vercel (${{ matrix.name }})
-        run: vercel deploy --prebuilt --prod --token=${{ matrix.token }}
+        run: vercel deploy --prebuilt --prod --token=${{ secrets[matrix.token_key] }}
         env:
-          VERCEL_ORG_ID: ${{ matrix.org_id }}
-          VERCEL_PROJECT_ID: ${{ matrix.project_id }}
+          VERCEL_ORG_ID: ${{ secrets[matrix.org_key] }}
+          VERCEL_PROJECT_ID: ${{ secrets[matrix.project_key] }}
