@@ -21,6 +21,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let successCount = 0;
   let failedCount = 0;
   let pendingCount = 0;
+  let failedQueueItems = [];
+  let sendLogsHistory = [];
   let sendingTimer = null;
   let currentDelay = 1.5; // Seconds
 
@@ -174,6 +176,33 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnInsertImageSubmit = document.getElementById('btn-insert-image-submit');
   const inlineImagesListContainer = document.getElementById('inline-images-list-container');
   const inlineImagesList = document.getElementById('inline-images-list');
+
+  // --- Day / Night Theme Toggle ---
+  const btnThemeToggle = document.getElementById('btn-theme-toggle');
+  const themeToggleIcon = document.getElementById('theme-toggle-icon');
+  const themeToggleLabel = document.getElementById('theme-toggle-label');
+
+  function applyTheme(theme) {
+    const isLight = theme === 'light';
+    document.body.classList.toggle('light-theme', isLight);
+    if (themeToggleIcon) {
+      themeToggleIcon.className = isLight ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+    }
+    if (themeToggleLabel) {
+      themeToggleLabel.textContent = isLight ? 'Night' : 'Day';
+    }
+  }
+
+  const savedTheme = localStorage.getItem('merge_mail_theme') || 'dark';
+  applyTheme(savedTheme);
+
+  if (btnThemeToggle) {
+    btnThemeToggle.addEventListener('click', () => {
+      const nextTheme = document.body.classList.contains('light-theme') ? 'dark' : 'light';
+      localStorage.setItem('merge_mail_theme', nextTheme);
+      applyTheme(nextTheme);
+    });
+  }
 
   // --- Initial Setup & Load Cache ---
   checkSession();
@@ -2202,13 +2231,51 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // --- Bulk Sending Queue logic ---
+  const sendingEtaLabel = document.getElementById('sending-eta-label');
+  const sendRangeMode = document.getElementById('send-range-mode');
+  const customRangeInputs = document.getElementById('custom-range-inputs');
+  const sendRangeStart = document.getElementById('send-range-start');
+  const sendRangeEnd = document.getElementById('send-range-end');
+  const testEmailInput = document.getElementById('test-email-input');
+  const btnSendTest = document.getElementById('btn-send-test');
+  const btnRetryFailed = document.getElementById('btn-retry-failed');
+  const retryFailedCountEl = document.getElementById('retry-failed-count');
+  const btnExportLogs = document.getElementById('btn-export-logs');
+
+  if (sendRangeMode && customRangeInputs) {
+    sendRangeMode.addEventListener('change', () => {
+      customRangeInputs.classList.toggle('hidden', sendRangeMode.value !== 'custom');
+    });
+  }
+
+  function formatEta(seconds) {
+    const s = Math.max(0, Math.round(seconds));
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}m ${rem}s`;
+  }
+
+  function updateRetryButtonState() {
+    if (!btnRetryFailed) return;
+    if (!isSending && failedQueueItems.length > 0) {
+      btnRetryFailed.classList.remove('hidden');
+      if (retryFailedCountEl) retryFailedCountEl.textContent = failedQueueItems.length;
+    } else {
+      btnRetryFailed.classList.add('hidden');
+    }
+  }
+
   sendingDelaySlider.addEventListener('input', (e) => {
     currentDelay = parseFloat(e.target.value);
     delayValEl.textContent = `${currentDelay}s`;
+    if (isSending && sendingEtaLabel) {
+      sendingEtaLabel.textContent = `ETA: ~${formatEta(pendingCount * currentDelay)}`;
+    }
   });
 
   function updateSendingStats() {
-    const total = recipientsData.length;
+    const total = isSending ? sendQueue.length : recipientsData.length;
     statTotal.textContent = total;
     
     if (!isSending) {
@@ -2219,6 +2286,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sendingStatusLabel.textContent = total > 0 ? 'Ready to send' : 'Please upload recipients';
       sendingPercentageLabel.textContent = '0%';
       sendingProgressBar.style.width = '0%';
+      if (sendingEtaLabel) sendingEtaLabel.classList.add('hidden');
     } else {
       statPending.textContent = pendingCount;
       statSuccess.textContent = successCount;
@@ -2229,16 +2297,114 @@ document.addEventListener('DOMContentLoaded', () => {
       
       sendingPercentageLabel.textContent = `${pct}%`;
       sendingProgressBar.style.width = `${pct}%`;
+      if (sendingEtaLabel) {
+        sendingEtaLabel.classList.remove('hidden');
+        sendingEtaLabel.textContent = `ETA: ~${formatEta(pendingCount * currentDelay)}`;
+      }
     }
   }
 
   btnClearLogs.addEventListener('click', () => {
+    sendLogsHistory = [];
     queueLogsTbody.innerHTML = `
       <tr class="empty-log-row">
         <td colspan="5" class="text-center">No send jobs run yet. Start the bulk send to generate logs.</td>
       </tr>
     `;
   });
+
+  if (btnExportLogs) {
+    btnExportLogs.addEventListener('click', () => {
+      if (sendLogsHistory.length === 0) {
+        alert('No logs available to export yet.');
+        return;
+      }
+      const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const rows = [['Index', 'Recipient Email', 'Subject', 'Status', 'Message']];
+      sendLogsHistory.forEach(entry => {
+        rows.push([
+          `#${entry.index + 1}`,
+          entry.email,
+          entry.subject,
+          entry.status.toUpperCase(),
+          entry.message
+        ]);
+      });
+      const csvContent = rows.map(r => r.map(escapeCsv).join(',')).join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mergemail_logs_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  if (btnSendTest) {
+    btnSendTest.addEventListener('click', async () => {
+      const testEmail = testEmailInput ? testEmailInput.value.trim() : '';
+      if (!testEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testEmail)) {
+        alert('Please enter a valid test email address.');
+        if (testEmailInput) testEmailInput.focus();
+        return;
+      }
+      const subjectText = emailSubject.value.trim();
+      const bodyText = getEmailBodyPlainText();
+      const bodyHtmlCheck = getEmailBodyHtml().trim();
+      if (!subjectText || (!bodyText && !bodyHtmlCheck)) {
+        alert('Please fill out both Subject and Body templates first.');
+        switchTab('tab-compose');
+        return;
+      }
+
+      const sampleRow = recipientsData.length > 0 ? { ...recipientsData[0], Email: testEmail } : { Email: testEmail, Name: 'Test User' };
+      const subjectRendered = `[TEST] ${renderTemplate(subjectText, sampleRow)}`;
+      const bodyRendered = renderTemplate(getEmailBodyHtml(), sampleRow);
+      const fromName = emailFromName.value.trim();
+
+      const hasHtml = /<[a-z][\s\S]*>/i.test(bodyRendered);
+      const textTmp = document.createElement('div');
+      textTmp.innerHTML = bodyRendered;
+      const plainFallback = (textTmp.textContent || textTmp.innerText || '').trim();
+
+      const originalHtml = btnSendTest.innerHTML;
+      btnSendTest.disabled = true;
+      btnSendTest.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending...';
+
+      try {
+        const res = await fetch('/api/send-email', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          },
+          body: JSON.stringify({
+            email: {
+              from: fromName || undefined,
+              to: testEmail,
+              subject: subjectRendered,
+              html: hasHtml ? bodyRendered : undefined,
+              text: hasHtml ? (plainFallback || undefined) : bodyRendered
+            }
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          logSendStatus(0, testEmail, subjectRendered, 'success', 'Test email sent!');
+        } else {
+          logSendStatus(0, testEmail, subjectRendered, 'failed', data.error || 'Test email failed.');
+        }
+      } catch (err) {
+        logSendStatus(0, testEmail, subjectRendered, 'failed', err.message || 'Network error.');
+      } finally {
+        btnSendTest.disabled = false;
+        btnSendTest.innerHTML = originalHtml;
+      }
+    });
+  }
 
   function logSendStatus(index, email, subject, status, message) {
     // Remove empty log row if it exists
@@ -2248,6 +2414,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const tr = document.createElement('tr');
+    const logRecord = { index, email, subject, status, message };
+    sendLogsHistory.push(logRecord);
+    tr._logRecord = logRecord;
     
     const tdIndex = document.createElement('td');
     tdIndex.textContent = `#${index + 1}`;
@@ -2293,6 +2462,34 @@ document.addEventListener('DOMContentLoaded', () => {
     return tr; // Return to update later if needed
   }
 
+  function startQueueWithItems(items) {
+    sendQueue = items;
+    isSending = true;
+    isPaused = false;
+    currentQueueIndex = 0;
+    successCount = 0;
+    failedCount = 0;
+    failedQueueItems = [];
+    pendingCount = sendQueue.length;
+    updateRetryButtonState();
+
+    // Clear logs
+    sendLogsHistory = [];
+    queueLogsTbody.innerHTML = '';
+
+    // Toggle controls
+    toggleComposerInputs(true);
+    btnStartSending.disabled = true;
+    btnPauseSending.disabled = false;
+    btnStopSending.disabled = false;
+
+    sendingStatusLabel.textContent = 'Sending emails...';
+    updateSendingStats();
+
+    // Start sending loop
+    processNextQueueItem();
+  }
+
   // Send Bulk Email Process Starter
   btnStartSending.addEventListener('click', async () => {
     if (recipientsData.length === 0) {
@@ -2320,32 +2517,30 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Start fresh queue
-    const confirmSend = confirm(`Are you sure you want to start sending ${recipientsData.length} personalized emails?`);
+    let itemsToSend = recipientsData.map((row, idx) => ({ originalIndex: idx, row }));
+    if (sendRangeMode && sendRangeMode.value === 'custom') {
+      const startRow = Math.max(1, parseInt(sendRangeStart.value, 10) || 1);
+      const endRow = Math.min(recipientsData.length, parseInt(sendRangeEnd.value, 10) || recipientsData.length);
+      if (startRow > endRow) {
+        alert('Start row must be less than or equal to End row.');
+        return;
+      }
+      itemsToSend = itemsToSend.slice(startRow - 1, endRow);
+    }
+
+    const confirmSend = confirm(`Are you sure you want to start sending ${itemsToSend.length} personalized email(s)?`);
     if (!confirmSend) return;
 
-    isSending = true;
-    isPaused = false;
-    currentQueueIndex = 0;
-    successCount = 0;
-    failedCount = 0;
-    pendingCount = recipientsData.length;
-
-    // Clear logs
-    queueLogsTbody.innerHTML = '';
-    
-    // Toggle controls
-    toggleComposerInputs(true);
-    btnStartSending.disabled = true;
-    btnPauseSending.disabled = false;
-    btnStopSending.disabled = false;
-
-    sendingStatusLabel.textContent = 'Sending emails...';
-    updateSendingStats();
-
-    // Start sending loop
-    processNextQueueItem();
+    startQueueWithItems(itemsToSend);
   });
+
+  if (btnRetryFailed) {
+    btnRetryFailed.addEventListener('click', () => {
+      if (failedQueueItems.length === 0 || isSending) return;
+      const itemsToRetry = [...failedQueueItems];
+      startQueueWithItems(itemsToRetry);
+    });
+  }
 
   // Toggle editor locks
   function toggleComposerInputs(disabled) {
@@ -2404,6 +2599,8 @@ document.addEventListener('DOMContentLoaded', () => {
     
     toggleComposerInputs(false);
     sendingStatusLabel.textContent = statusMessage;
+    if (sendingEtaLabel) sendingEtaLabel.classList.add('hidden');
+    updateRetryButtonState();
     
     updateSendingStats();
   }
@@ -2423,14 +2620,16 @@ document.addEventListener('DOMContentLoaded', () => {
   async function processNextQueueItem() {
     if (!isSending || isPaused) return;
 
-    if (currentQueueIndex >= recipientsData.length) {
+    if (currentQueueIndex >= sendQueue.length) {
       // Finished!
       stopQueueRunner('Completed sending queue!');
       triggerSuccessCelebration();
       return;
     }
 
-    const row = recipientsData[currentQueueIndex];
+    const queueItem = sendQueue[currentQueueIndex];
+    const row = queueItem.row;
+    const displayIndex = queueItem.originalIndex;
     const fromName = emailFromName.value.trim();
     
     // Interpolate template for current recipient
@@ -2438,7 +2637,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const bodyRendered = renderTemplate(getEmailBodyHtml(), row);
 
     // Add immediate temporary log showing sending state
-    const logRow = logSendStatus(currentQueueIndex, row.Email, subjectRendered, 'sending', 'Connecting to SMTP server...');
+    const logRow = logSendStatus(displayIndex, row.Email, subjectRendered, 'sending', 'Connecting to SMTP server...');
     
     pendingCount--;
     updateSendingStats();
@@ -2599,12 +2798,14 @@ document.addEventListener('DOMContentLoaded', () => {
         updateLogRow(logRow, 'success', 'Successfully sent!');
       } else {
         failedCount++;
+        failedQueueItems.push(queueItem);
         updateLogRow(logRow, 'failed', data.error || 'Server error occurred.');
       }
     } catch (err) {
       clearTimeout(fetchTimeout);
       console.error(err);
       failedCount++;
+      failedQueueItems.push(queueItem);
       const errMsg = err.name === 'AbortError'
         ? 'Request timed out (25s). Check Vercel SMTP_PORT/SMTP_SECURE settings.'
         : 'Network request failed. Is the server running?';
@@ -2621,6 +2822,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateLogRow(rowElement, status, message) {
+    if (rowElement && rowElement._logRecord) {
+      rowElement._logRecord.status = status;
+      rowElement._logRecord.message = message;
+    }
     const badge = rowElement.querySelector('.badge');
     badge.className = `badge badge-${status}`;
     

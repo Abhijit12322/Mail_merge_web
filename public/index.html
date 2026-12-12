@@ -38,6 +38,10 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" id="btn-theme-toggle" class="btn-theme-toggle" title="Switch Day / Night Mode" aria-label="Toggle theme">
+          <i class="fa-solid fa-sun" id="theme-toggle-icon"></i>
+          <span id="theme-toggle-label">Day</span>
+        </button>
         <div id="smtp-status" class="smtp-status-indicator unconfigured">
           <span class="status-dot"></span>
           <span id="smtp-status-text">SMTP Offline</span>
@@ -496,10 +500,36 @@
                 <div class="progress-container">
                   <div class="progress-bar-header">
                     <span class="progress-status-text" id="sending-status-label">Ready to send</span>
-                    <span class="progress-percentage-text" id="sending-percentage-label">0%</span>
+                    <div class="progress-meta-right">
+                      <span id="sending-eta-label" class="sending-eta-label hidden">ETA: --</span>
+                      <span class="progress-percentage-text" id="sending-percentage-label">0%</span>
+                    </div>
                   </div>
                   <div class="progress-bar-track">
                     <div id="sending-progress-bar" class="progress-bar-fill" style="width: 0%;"></div>
+                  </div>
+                </div>
+
+                <!-- Extra Queue Options: Range Batching & Test Email -->
+                <div class="queue-extra-options">
+                  <div class="queue-option-group">
+                    <label class="queue-option-label"><i class="fa-solid fa-layer-group"></i> Send Range:</label>
+                    <select id="send-range-mode" class="form-control form-control-sm queue-select">
+                      <option value="all">All Recipients</option>
+                      <option value="custom">Custom Row Range</option>
+                    </select>
+                    <div id="custom-range-inputs" class="custom-range-inputs hidden">
+                      <input type="number" id="send-range-start" min="1" value="1" class="form-control form-control-sm range-num-input" title="Start row (1-based)">
+                      <span class="range-to-sep">to</span>
+                      <input type="number" id="send-range-end" min="1" value="10" class="form-control form-control-sm range-num-input" title="End row (inclusive)">
+                    </div>
+                  </div>
+
+                  <div class="queue-option-group queue-test-group">
+                    <input type="email" id="test-email-input" placeholder="Send test email to..." class="form-control form-control-sm test-email-input">
+                    <button type="button" id="btn-send-test" class="btn btn-sm btn-outline">
+                      <i class="fa-solid fa-flask"></i> Send Test
+                    </button>
                   </div>
                 </div>
 
@@ -516,6 +546,9 @@
                     <button id="btn-start-sending" class="btn btn-primary btn-lg">
                       <i class="fa-solid fa-play"></i> Start Bulk Send
                     </button>
+                    <button id="btn-retry-failed" class="btn btn-outline btn-lg hidden">
+                      <i class="fa-solid fa-rotate-right"></i> Retry Failed (<span id="retry-failed-count">0</span>)
+                    </button>
                     <button id="btn-pause-sending" class="btn btn-secondary btn-lg" disabled>
                       <i class="fa-solid fa-pause"></i> Pause
                     </button>
@@ -530,7 +563,10 @@
               <div class="queue-logs-wrapper">
                 <div class="logs-header">
                   <h4><i class="fa-solid fa-list-check"></i> Process Logs</h4>
-                  <button id="btn-clear-logs" class="btn btn-sm btn-outline">Clear Logs</button>
+                  <div class="logs-header-actions">
+                    <button id="btn-export-logs" class="btn btn-sm btn-outline"><i class="fa-solid fa-download"></i> Export CSV</button>
+                    <button id="btn-clear-logs" class="btn btn-sm btn-outline">Clear Logs</button>
+                  </div>
                 </div>
                 <div class="logs-table-container">
                   <table class="logs-table">
